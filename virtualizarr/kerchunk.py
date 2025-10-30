@@ -26,9 +26,20 @@ KerchunkArrRefs = NewType(
 
 
 class AutoName(Enum):
-    # Recommended by official Python docs for auto naming:
-    # https://docs.python.org/3/library/enum.html#using-automatic-values
+
     def _generate_next_value_(name, start, count, last_values):
+        """
+        Generate the next value for an enum member by using its name.
+        
+        Parameters:
+        - name: The name of the enum member
+        - start: The initial value to start from
+        - count: The current count of enum members
+        - last_values: A list of previously generated values
+        
+        Returns:
+        - The name of the enum member as its value
+        """
         return name
 
 
