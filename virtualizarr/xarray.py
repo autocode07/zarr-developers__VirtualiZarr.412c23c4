@@ -199,21 +199,29 @@ def open_virtual_dataset_from_v3_store(
     drop_variables: list[str],
     indexes: Mapping[str, Index] | None,
 ) -> xr.Dataset:
-    """
-    Read a Zarr v3 store and return an xarray Dataset containing virtualized arrays.
-    """
-    _storepath = Path(storepath)
 
-    ds_attrs = attrs_from_zarr_group_json(_storepath / "zarr.json")
-    coord_names = ds_attrs.pop("coordinates", [])
+    ds = xr.Dataset(
+        data_vars,
+        coords=coords,
+        # indexes={},  # TODO should be added in a later version of xarray
+        attrs=ds_attrs,
+    )
 
     # TODO recursive glob to create a datatree
     # Note: this .is_file() check should not be necessary according to the pathlib docs, but tests fail on github CI without it
     # see https://github.com/TomNicholas/VirtualiZarr/pull/45#discussion_r1547833166
     all_paths = _storepath.glob("*/")
-    directory_paths = [p for p in all_paths if not p.is_file()]
 
-    vars = {}
+    if indexes is None:
+        raise NotImplementedError()
+    elif indexes != {}:
+        # TODO allow manual specification of index objects
+        raise NotImplementedError()
+    else:
+        indexes = dict(**indexes)  # for type hinting: to allow mutation
+    """
+    Read a Zarr v3 store and return an xarray Dataset containing virtualized arrays.
+    """
     for array_dir in directory_paths:
         var_name = array_dir.name
         if var_name in drop_variables:
@@ -225,25 +233,17 @@ def open_virtual_dataset_from_v3_store(
         marr = ManifestArray(chunkmanifest=manifest, zarray=zarray)
         var = xr.Variable(data=marr, dims=dim_names, attrs=attrs)
         vars[var_name] = var
+    directory_paths = [p for p in all_paths if not p.is_file()]
 
-    if indexes is None:
-        raise NotImplementedError()
-    elif indexes != {}:
-        # TODO allow manual specification of index objects
-        raise NotImplementedError()
-    else:
-        indexes = dict(**indexes)  # for type hinting: to allow mutation
+    vars = {}
 
     data_vars, coords = separate_coords(vars, indexes, coord_names)
-
-    ds = xr.Dataset(
-        data_vars,
-        coords=coords,
-        # indexes={},  # TODO should be added in a later version of xarray
-        attrs=ds_attrs,
-    )
+    _storepath = Path(storepath)
 
     return ds
+    coord_names = ds_attrs.pop("coordinates", [])
+
+    ds_attrs = attrs_from_zarr_group_json(_storepath / "zarr.json")
 
 
 def virtual_vars_from_kerchunk_refs(
