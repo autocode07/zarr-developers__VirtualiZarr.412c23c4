@@ -406,13 +406,43 @@ class VirtualiZarrDatasetAccessor:
     def to_kerchunk(self, filepath: str | Path, format: Literal["json"]) -> None: ...
 
     @overload
-    def to_kerchunk(
-        self,
-        filepath: str | Path,
-        format: Literal["parquet"],
-        record_size: int = 100_000,
-        categorical_threshold: int = 10,
-    ) -> None: ...
+    def to_kerchunk(self, filepath: (str | Path), format: Literal['parquet'],
+        record_size: int=100000, categorical_threshold: int=10) ->None:
+        """
+        Serialize all virtualized arrays in this xarray dataset into the Parquet kerchunk references format.
+
+        Parameters
+        ----------
+        filepath : str or Path
+            File path to write kerchunk references into.
+        format : 'parquet'
+            Format to serialize the kerchunk references as.
+        record_size : int, optional
+            Number of references to store in each reference file (default 100,000). 
+            Bigger values mean fewer read requests but larger memory footprint.
+        categorical_threshold : int, optional
+            Encode urls as pandas.Categorical to reduce memory footprint if the ratio
+            of the number of unique urls to total number of refs for each variable
+            is greater than or equal to this number. (default 10)
+        """
+        from kerchunk.df import refs_to_dataframe
+
+        if isinstance(filepath, Path):
+            url = str(filepath)
+        elif isinstance(filepath, str):
+            url = filepath
+        else:
+            raise TypeError("filepath must be a string or Path")
+
+        refs = kerchunk.dataset_to_kerchunk_refs(self.ds)
+
+        # refs_to_dataframe is responsible for writing to parquet
+        refs_to_dataframe(
+            refs,
+            url=url,
+            record_size=record_size,
+            categorical_threshold=categorical_threshold,
+        )
 
     def to_kerchunk(
         self,
