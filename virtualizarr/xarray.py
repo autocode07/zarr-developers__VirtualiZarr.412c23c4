@@ -379,32 +379,6 @@ class VirtualiZarrDatasetAccessor:
     Methods on this object are called via `ds.virtualize.{method}`.
     """
 
-    def __init__(self, ds: xr.Dataset):
-        self.ds: xr.Dataset = ds
-
-    def to_zarr(self, storepath: str) -> None:
-        """
-        Serialize all virtualized arrays in this xarray dataset as a Zarr store.
-
-        Currently requires all variables to be backed by ManifestArray objects.
-
-        Not very useful until some implementation of a Zarr reader can actually read these manifest.json files.
-        See https://github.com/zarr-developers/zarr-specs/issues/287
-
-        Parameters
-        ----------
-        storepath : str
-        """
-        dataset_to_zarr(self.ds, storepath)
-
-    @overload
-    def to_kerchunk(
-        self, filepath: None, format: Literal["dict"]
-    ) -> KerchunkStoreRefs: ...
-
-    @overload
-    def to_kerchunk(self, filepath: str | Path, format: Literal["json"]) -> None: ...
-
     @overload
     def to_kerchunk(
         self,
@@ -413,6 +387,64 @@ class VirtualiZarrDatasetAccessor:
         record_size: int = 100_000,
         categorical_threshold: int = 10,
     ) -> None: ...
+
+    @overload
+    def to_kerchunk(self, filepath: str | Path, format: Literal["json"]) -> None: ...
+
+    @overload
+    def to_kerchunk(
+        self, filepath: None, format: Literal["dict"]
+    ) -> KerchunkStoreRefs: ...
+
+    def rename_paths(
+        self,
+        new: str | Callable[[str], str],
+    ) -> xr.Dataset:
+        """
+        Rename paths to chunks in every ManifestArray in this dataset.
+
+        Accepts either a string, in which case this new path will be used for all chunks, or
+        a function which accepts the old path and returns the new path.
+
+        Parameters
+        ----------
+        new
+            New path to use for all chunks, either as a string, or as a function which accepts and returns strings.
+
+        Returns
+        -------
+        Dataset
+
+        Examples
+        --------
+        Rename paths to reflect moving the referenced files from local storage to an S3 bucket.
+
+        >>> def local_to_s3_url(old_local_path: str) -> str:
+        ...     from pathlib import Path
+        ...
+        ...     new_s3_bucket_url = "http://s3.amazonaws.com/my_bucket/"
+        ...
+        ...     filename = Path(old_local_path).name
+        ...     return str(new_s3_bucket_url / filename)
+
+        >>> ds.virtualize.rename_paths(local_to_s3_url)
+
+        See Also
+        --------
+        ManifestArray.rename_paths
+        ChunkManifest.rename_paths
+        """
+
+        new_ds = self.ds.copy()
+        for var_name in new_ds.variables:
+            data = new_ds[var_name].data
+            if isinstance(data, ManifestArray):
+                new_ds[var_name].data = data.rename_paths(new=new)
+
+        return new_ds
+
+    def __init__(self, ds: xr.Dataset):
+        self.ds: xr.Dataset = ds
 
     def to_kerchunk(
         self,
@@ -475,49 +507,17 @@ class VirtualiZarrDatasetAccessor:
         else:
             raise ValueError(f"Unrecognized output format: {format}")
 
-    def rename_paths(
-        self,
-        new: str | Callable[[str], str],
-    ) -> xr.Dataset:
+    def to_zarr(self, storepath: str) -> None:
         """
-        Rename paths to chunks in every ManifestArray in this dataset.
+        Serialize all virtualized arrays in this xarray dataset as a Zarr store.
 
-        Accepts either a string, in which case this new path will be used for all chunks, or
-        a function which accepts the old path and returns the new path.
+        Currently requires all variables to be backed by ManifestArray objects.
+
+        Not very useful until some implementation of a Zarr reader can actually read these manifest.json files.
+        See https://github.com/zarr-developers/zarr-specs/issues/287
 
         Parameters
         ----------
-        new
-            New path to use for all chunks, either as a string, or as a function which accepts and returns strings.
-
-        Returns
-        -------
-        Dataset
-
-        Examples
-        --------
-        Rename paths to reflect moving the referenced files from local storage to an S3 bucket.
-
-        >>> def local_to_s3_url(old_local_path: str) -> str:
-        ...     from pathlib import Path
-        ...
-        ...     new_s3_bucket_url = "http://s3.amazonaws.com/my_bucket/"
-        ...
-        ...     filename = Path(old_local_path).name
-        ...     return str(new_s3_bucket_url / filename)
-
-        >>> ds.virtualize.rename_paths(local_to_s3_url)
-
-        See Also
-        --------
-        ManifestArray.rename_paths
-        ChunkManifest.rename_paths
+        storepath : str
         """
-
-        new_ds = self.ds.copy()
-        for var_name in new_ds.variables:
-            data = new_ds[var_name].data
-            if isinstance(data, ManifestArray):
-                new_ds[var_name].data = data.rename_paths(new=new)
-
-        return new_ds
+        dataset_to_zarr(self.ds, storepath)
