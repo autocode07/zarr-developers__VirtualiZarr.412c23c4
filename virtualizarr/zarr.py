@@ -32,7 +32,7 @@ class Codec(BaseModel):
         return f"Codec(compressor={self.compressor}, filters={self.filters})"
 
 
-class ZArray(BaseModel):
+class ZArray():
     """Just the .zarray information"""
 
     # TODO will this work for V3?
