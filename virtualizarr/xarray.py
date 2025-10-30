@@ -475,10 +475,7 @@ class VirtualiZarrDatasetAccessor:
         else:
             raise ValueError(f"Unrecognized output format: {format}")
 
-    def rename_paths(
-        self,
-        new: str | Callable[[str], str],
-    ) -> xr.Dataset:
+    def rename_paths(self, new: str | Callable[[str], str]) -> xr.Dataset:
         """
         Rename paths to chunks in every ManifestArray in this dataset.
 
@@ -513,11 +510,19 @@ class VirtualiZarrDatasetAccessor:
         ManifestArray.rename_paths
         ChunkManifest.rename_paths
         """
+        # Create a new dataset with renamed paths
+        renamed_vars = {}
+        for var_name, var in self.ds.variables.items():
+            # If the variable is a ManifestArray, rename its paths
+            if isinstance(var.data, ManifestArray):
+                renamed_var = var.copy(deep=False)
+                renamed_var.data = var.data.rename_paths(new)
+                renamed_vars[var_name] = renamed_var
+            else:
+                renamed_vars[var_name] = var
 
-        new_ds = self.ds.copy()
-        for var_name in new_ds.variables:
-            data = new_ds[var_name].data
-            if isinstance(data, ManifestArray):
-                new_ds[var_name].data = data.rename_paths(new=new)
+        # Create a new dataset with the renamed variables
+        renamed_ds = self.ds.copy(deep=False)
+        renamed_ds._variables = renamed_vars
 
-        return new_ds
+        return renamed_ds
