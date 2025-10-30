@@ -250,16 +250,6 @@ def variable_to_kerchunk_arr_refs(var: xr.Variable, var_name: str) -> KerchunkAr
     from virtualizarr.manifests import ManifestArray
 
     if isinstance(var.data, ManifestArray):
-        marr = var.data
-
-        arr_refs: dict[str, str | list[str | int]] = {
-            str(chunk_key): [entry["path"], entry["offset"], entry["length"]]
-            for chunk_key, entry in marr.manifest.dict().items()
-        }
-
-        zarray = marr.zarray
-
-    else:
         try:
             np_arr = var.to_numpy()
         except AttributeError as e:
@@ -294,6 +284,15 @@ def variable_to_kerchunk_arr_refs(var: xr.Variable, var_name: str) -> KerchunkAr
             dtype=np_arr.dtype,
             order="C",
         )
+    else:
+        marr = var.data
+
+        arr_refs: dict[str, str | list[str | int]] = {
+            str(chunk_key): [entry["path"], entry["offset"], entry["length"]]
+            for chunk_key, entry in marr.manifest.dict().items()
+        }
+
+        zarray = marr.zarray
 
     zarray_dict = zarray.to_kerchunk_json()
     arr_refs[".zarray"] = zarray_dict
