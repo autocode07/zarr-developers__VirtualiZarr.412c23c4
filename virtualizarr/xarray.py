@@ -266,9 +266,6 @@ def virtual_vars_from_kerchunk_refs(
     var_names = kerchunk.find_var_names(refs)
     if drop_variables is None:
         drop_variables = []
-    var_names_to_keep = [
-        var_name for var_name in var_names if var_name not in drop_variables
-    ]
 
     vars = {
         var_name: variable_from_kerchunk_refs(refs, var_name, virtual_array_class)
