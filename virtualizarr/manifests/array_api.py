@@ -75,13 +75,10 @@ def _check_same_chunk_shapes(chunks_list: list[tuple[int, ...]]) -> None:
 
 
 @implements(np.result_type)
-def result_type(*arrays_and_dtypes) -> np.dtype:
+@implements(np.result_type)
+def result_type(*arrays_and_dtypes) ->np.dtype:
     """Called by xarray to ensure all arguments to concat have the same dtype."""
-    first_dtype, *other_dtypes = (np.dtype(obj) for obj in arrays_and_dtypes)
-    for other_dtype in other_dtypes:
-        if other_dtype != first_dtype:
-            raise ValueError("dtypes not all consistent")
-    return first_dtype
+    return np.result_type(*arrays_and_dtypes)
 
 
 @implements(np.concatenate)
