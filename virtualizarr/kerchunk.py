@@ -80,9 +80,6 @@ def read_kerchunk_references_from_file(
             filepath=filepath, reader_options=reader_options
         )
 
-    if reader_options is None:
-        reader_options = {}
-
     # if filetype is user defined, convert to FileType
     filetype = FileType(filetype)
 
@@ -90,27 +87,6 @@ def read_kerchunk_references_from_file(
         from kerchunk.netCDF3 import NetCDF3ToZarr
 
         refs = NetCDF3ToZarr(filepath, inline_threshold=0, **reader_options).translate()
-
-    elif filetype.name.lower() == "hdf5" or filetype.name.lower() == "netcdf4":
-        from kerchunk.hdf import SingleHdf5ToZarr
-
-        refs = SingleHdf5ToZarr(
-            filepath, inline_threshold=0, **reader_options
-        ).translate()
-    elif filetype.name.lower() == "grib":
-        # TODO Grib files should be handled as a DataTree object
-        # see https://github.com/TomNicholas/VirtualiZarr/issues/11
-        raise NotImplementedError(f"Unsupported file type: {filetype}")
-    elif filetype.name.lower() == "tiff":
-        from kerchunk.tiff import tiff_to_zarr
-
-        refs = tiff_to_zarr(filepath, **reader_options)
-    elif filetype.name.lower() == "fits":
-        from kerchunk.fits import process_file
-
-        refs = process_file(filepath, **reader_options)
-    else:
-        raise NotImplementedError(f"Unsupported file type: {filetype.name}")
 
     # TODO validate the references that were read before returning?
     return refs
