@@ -85,12 +85,9 @@ def result_type(*arrays_and_dtypes) -> np.dtype:
 
 
 @implements(np.concatenate)
-def concatenate(
-    arrays: tuple["ManifestArray", ...] | list["ManifestArray"],
-    /,
-    *,
-    axis: int | None = 0,
-) -> "ManifestArray":
+@implements(np.concatenate)
+def concatenate(arrays: (tuple['ManifestArray', ...] | list['ManifestArray'
+    ]), /, *, axis: (int | None)=0) ->'ManifestArray':
     """
     Concatenate ManifestArrays by merging their chunk manifests.
 
@@ -98,33 +95,42 @@ def concatenate(
     """
     from .array import ManifestArray
 
+    # Handle case where axis is None (flatten)
     if axis is None:
-        raise NotImplementedError(
-            "If axis=None the array API requires flattening, which is a reshape, which can't be implemented on a ManifestArray."
-        )
-    elif not isinstance(axis, int):
-        raise TypeError()
-
-    # ensure dtypes, shapes, codecs etc. are consistent
-    _check_combineable_zarr_arrays(arrays)
-
-    _check_same_ndims([arr.ndim for arr in arrays])
+        raise NotImplementedError("Concatenation with axis=None is not yet supported")
 
     # Ensure we handle axis being passed as a negative integer
     first_arr = arrays[0]
     if axis < 0:
         axis = axis % first_arr.ndim
 
+    # ensure dtypes, shapes, codecs etc. are consistent
+    _check_combineable_zarr_arrays(arrays)
+
+    # Check that all arrays have same number of dimensions
+    _check_same_ndims([arr.ndim for arr in arrays])
+
+    # Get shapes of arrays
     arr_shapes = [arr.shape for arr in arrays]
+
+    # Check shapes are compatible for concatenation
     _check_same_shapes_except_on_concat_axis(arr_shapes, axis)
 
-    # find what new array shape must be
-    new_length_along_concat_axis = sum([shape[axis] for shape in arr_shapes])
-    first_shape, *_ = arr_shapes
-    new_shape = list(first_shape)
-    new_shape[axis] = new_length_along_concat_axis
+    # Calculate the length along the concatenation axis
+    lengths_along_concat_axis = [arr.shape[axis] for arr in arrays]
+    new_length_along_concat_axis = sum(lengths_along_concat_axis)
 
-    # do concatenation of entries in manifest
+    # Prepare new shape
+    first_shape = list(first_arr.shape)
+    first_shape[axis] = new_length_along_concat_axis
+    new_shape = tuple(first_shape)
+
+    # Prepare new chunks
+    old_chunks = list(first_arr.chunks)
+    old_chunks[axis] = new_length_along_concat_axis
+    new_chunks = tuple(old_chunks)
+
+    # Do concatenation of entries in manifest
     concatenated_paths = np.concatenate(
         [arr.manifest._paths for arr in arrays],
         axis=axis,
@@ -143,9 +149,10 @@ def concatenate(
         lengths=concatenated_lengths,
     )
 
-    # chunk shape has not changed, there are just now more chunks along the concatenation axis
+    # Create new zarray with updated shape and chunks
     new_zarray = first_arr.zarray.replace(
-        shape=tuple(new_shape),
+        chunks=new_chunks,
+        shape=new_shape,
     )
 
     return ManifestArray(chunkmanifest=concatenated_manifest, zarray=new_zarray)
