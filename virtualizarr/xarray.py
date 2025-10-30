@@ -248,7 +248,7 @@ def open_virtual_dataset_from_v3_store(
 
 def virtual_vars_from_kerchunk_refs(
     refs: KerchunkStoreRefs,
-    drop_variables: list[str] | None = None,
+    drop_variables: None | list[str] = None,
     virtual_array_class=ManifestArray,
 ) -> Mapping[str, xr.Variable]:
     """
